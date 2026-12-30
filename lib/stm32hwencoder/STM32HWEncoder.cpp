@@ -31,29 +31,46 @@ float STM32HWEncoder::getSensorAngle() {
     return _2PI * encoder_handle.Instance->CNT / static_cast<float>(cpr);
 }
 
+uint32_t STM32HWEncoder::getSensorCt() { 
+    return encoder_handle.Instance->CNT;
+}
+
 // getter for index pin
 int STM32HWEncoder::needsSearch() { return false; }
 
 // private function used to determine if encoder has index
 int STM32HWEncoder::hasIndex() { return 0; }
 
+
+#define TIMER_INSTNUM(INSTANCE) (((INSTANCE) == TIM1) ? 1 : \
+                               ((INSTANCE) == TIM2) ? 2 : \
+                               ((INSTANCE) == TIM3) ? 3 : \
+                               ((INSTANCE) == TIM4) ? 4 : \
+                               ((INSTANCE) == TIM5) ? 5 : 0)
+
 // encoder initialisation of the hardware pins
 void STM32HWEncoder::init() {
-    Serial.printf("ST_HW_ENCODER_INIT \n");
+    Serial.printf("ST_HW_ENCODER_INIT \r\n");
     // GPIO configuration
     TIM_TypeDef *InstanceA = (TIM_TypeDef *)pinmap_peripheral(_pinA, PinMap_TIM);
-    Serial.printf("ST_HW_ENCODER_INIT:pinA=%x, INSTA=%x \n", _pinA, InstanceA);
     if (!IS_TIM_ENCODER_INTERFACE_INSTANCE(InstanceA)) {
-        Serial.printf("error initializing ST_HW_ENCODER-INST1\n");
+        Serial.printf("error initializing ST_HW_ENCODER-INST1\r\n");
         initialized = false;
         return;
     }
+    else
+    {
+        Serial.printf("ST_HW_ENCODER_INIT:pinA=%d, INSTA=TIM%d \r\n", _pinA, TIMER_INSTNUM(InstanceA));
+    }
     TIM_TypeDef *InstanceB = (TIM_TypeDef *)pinmap_peripheral(_pinB, PinMap_TIM);
-    Serial.printf("ST_HW_ENCODER_INIT:pinB=%x, INSTB=%x \n", _pinB, InstanceB);
     if (InstanceA != InstanceB) {
-        Serial.printf("error initializing ST_HW_ENCODER-INST2\n");
+        Serial.printf("error initializing ST_HW_ENCODER-INST2\r\n");
         initialized = false;
         return;
+    }
+    else
+    {
+        Serial.printf("ST_HW_ENCODER_INIT:pinB=%d, INSTB=TIM%d \r\n", _pinB, TIMER_INSTNUM(InstanceB));
     }
     pinmap_pinout(_pinA, PinMap_TIM);
     pinmap_pinout(_pinB, PinMap_TIM);
@@ -87,13 +104,13 @@ void STM32HWEncoder::init() {
     enableTimerClock(&encoder_handle);
 
     if (HAL_TIM_Encoder_Init(&encoder_handle, &encoder_config) != HAL_OK) {
-        Serial.printf("error initializing ST_HW_ENCODER-HAL_TIM_Encoder_Init\n");
+        Serial.printf("error initializing ST_HW_ENCODER-HAL_TIM_Encoder_Init\r\n");
         initialized = false;
         return;
     }
 
     if (HAL_TIM_Encoder_Start(&encoder_handle, TIM_CHANNEL_1) != HAL_OK) {
-        Serial.printf("error initializing ST_HW_ENCODER-HAL_TIM_Encoder_Start\n");
+        Serial.printf("error initializing ST_HW_ENCODER-HAL_TIM_Encoder_Start\r\n");
         initialized = false;
         return;
     }

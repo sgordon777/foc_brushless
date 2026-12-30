@@ -1,31 +1,40 @@
-#define MOT_42BLS02
+// Choose the motor
+//#define MOT_42BLS02
 //#define MOT_HUB
 //#define MOT_RS2205
 //#define MOT_D3536
 //#define MOT_BIG
-//#define MOT_2208
+#define MOT_2208
 //#define MOT_TOOL
 //#define MOT_GM5208
 //#define MOT_A2212_10T
 
-#define ODESC23
+// Choose the board
+//#define ODESC23
+//#define NUCLEO_G431KB_DRV8313
+//#define NUCLEO_G474RE_DRV8301
+//#define NUCLEO_G474RE_DRV8301_6PWM
+//#define NUCLEO_G474RE_DRIVESHIELD
+//#define ARDUINO_DISCO_B_G431B_ESC1
+//#define IHM08M1
+#define MICROSPORA
 
+#include "foc_utils.h"
 #include <Arduino.h>
+
 
 #include <SimpleFOC.h>
 #include "STM32HWEncoder.h"
 #include <SimpleFOC.h>
 #include "DRV8301.h"
 #include "Wire.h"
-#include "AS5600.h"
 #include "core_cm4.h"
 #include "pinouts.h"
 #include "motors.h"
-//#include "MagneticSensorMT6701SSI.h"
 
-#define USE_DRV8301
-#define HIGHPERF_MEAS
-#define MOD_FREQ (25000)
+// OPTIONS
+//#define USE_DRV8301
+#define MOD_FREQ (64000)
 #define COMMANDER
 //#define CURSENS
 #define SHUNT_RNG SHUNT_GAIN_40
@@ -36,6 +45,8 @@
 //#define ENCODER
 //#define USE_SMOOTHSENSOR
 //#define HB_IO PA2
+//#define DIAL_SPEEDCONTROL
+
 
 #ifdef USE_SMOOTHSENSOR
 #include "smoothsensor.h"
@@ -49,20 +60,35 @@ STM32HWEncoder sensor = STM32HWEncoder(1024, ENC1_A, ENC1_B);
 #endif // HALL
 #endif // CLOSED_LOOP
 
-#ifdef USE_DRV8301
-DRV8301 gate_driver = DRV8301(SPI_MOSI, SPI_MISO, SPI_SCK, SPI_M0CS, MOT1_EN, MOT1_FAULT); // MOSI, MISO, SCLK, CS, EN_GATE, FAULT
-#endif //USE_DRV8301
 
 // motor
 BLDCMotor motor = BLDCMotor(MOTOR_PP, MOTOR_RES, MOTOR_K, MOTOR_IND); // uni motor
 
-// driver
-//BLDCDriver6PWM driver = BLDCDriver6PWM(MOT1_AH, MOT1_BH, MOT1_CH, MOT1_AL, MOT1_BL, MOT1_CL, MOT1_EN);   // disco-STM32G431CB
-BLDCDriver3PWM driver = BLDCDriver3PWM(MOT1_AH, MOT1_BH, MOT1_CH, MOT1_EN);   // disco-STM32G431CB
+// gate driver
+#if defined(IHM08M1)
+// 6 PWM, no global enable
+BLDCDriver6PWM driver = BLDCDriver6PWM(MOT1_AH, MOT1_AL, MOT1_BH, MOT1_BL, MOT1_CH, MOT1_CL);
+#elif defined(ARDUINO_DISCO_B_G431B_ESC1)
+BLDCDriver6PWM driver = BLDCDriver6PWM(MOT1_AH, MOT1_AL, MOT1_BH, MOT1_BL, MOT1_CH, MOT1_CL);
+#elif defined(USE_DRV8301)
+DRV8301 gate_driver = DRV8301(SPI_MOSI, SPI_MISO, SPI_SCK, SPI_M0CS, MOT1_EN, MOT1_FAULT); // MOSI, MISO, SCLK, CS, EN_GATE, FAULT
+BLDCDriver6PWM driver = BLDCDriver6PWM(MOT1_AH, MOT1_AL, MOT1_BH, MOT1_BL, MOT1_CH, MOT1_CL, MOT1_EN);
+#elif defined(MICROSPORA)
+// 6PWM no enable so that simpleFOC can use the PWM pins to disable output
+BLDCDriver6PWM driver = BLDCDriver6PWM(MOT1_AH, MOT1_AL, MOT1_BH, MOT1_BL, MOT1_CH, MOT1_CL);
+#else
+// 3PWM with PIO enable by default
+BLDCDriver3PWM driver = BLDCDriver3PWM(MOT1_AH, MOT1_BH, MOT1_CH, MOT1_EN); 
+#endif
 
 #ifdef CURSENS
-LowsideCurrentSense current_sense = LowsideCurrentSense(0.0005, SHUNT_GAIN, MOT1_SO1, MOT1_SO2, MOT1_SO3);
+//LowsideCurrentSense current_sense = LowsideCurrentSense(0.0005, SHUNT_GAIN, MOT1_SO1, MOT1_SO2, MOT1_SO3);
+//InlineCurrentSense current_sense = InlineCurrentSense(0.002f, 20.0f, A2, _NC, A0); // DRIVESHIELD
+LowsideCurrentSense current_sense = LowsideCurrentSense(0.002f, 20.0f, A2, _NC, A0);
 #endif
+
+LowPassFilter lpf_dial(0.1f);
+
 
 #ifdef HALL
 void doA(){sensor.handleA();}
@@ -83,20 +109,25 @@ void doInduct(char* cmd) { command.scalar(&motor.phase_inductance, cmd); }
 SmoothingSensor smooth = SmoothingSensor(sensor, motor);
 #endif // USE_SMOOTHSENSOR
 
-AS5600 as5600(&Wire);   //  use default Wire
-#ifdef AS5600_CONFIG_REG
-#endif
-
 char msgbuf[256];
 
-
-void setup() {
-  Serial.begin(1000000); // WARNING: low value like 115200 cause distorted FOC
+void setup() 
+{
+  // Make sure power section is disabled
+  driver.disable();
+  
+  Serial.begin(921600); // WARNING: low value like 115200 cause distorted FOC
 
   // for timer analysis
   SimpleFOCDebug::enable(&Serial);
   //delay(5000);
-  Serial.printf("enter setup...\n");
+  Serial.printf("enter setup...\n\r");
+
+  // Enable trace + cycle counter
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->CYCCNT = 0;
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
 
 #ifdef CLOSED_LOOP
 #ifdef HALL
@@ -105,12 +136,15 @@ void setup() {
 #endif // HALL
 
   sensor.init();
-
-#ifdef AS5600_CONFIG_REG
-  Wire.setClock(1000000);
-#endif
-
   // link the motor to the sensor
+
+// dial encoder  
+#ifdef NUCLEO_G474RE_DRIVESHIELD
+pinMode(PA6, INPUT_PULLUP);
+pinMode(PA7, INPUT_PULLUP);
+init_tim3_encoder();
+pinMode(PA5, INPUT_PULLUP); // button pin
+#endif
 
 #ifdef USE_SMOOTHSENSOR
 #ifdef HALL
@@ -124,13 +158,44 @@ void setup() {
 #endif // CLOSED_LOOP
 
   // driver config
+#if defined (NUCLEO_G474RE_DRV8301) || defined (NUCLEO_G474RE_DRV8301_6PWM)
+  // place motor into 3PWM mode and enable cycle-by-cycle overcurrent protection
+  pinMode(MOT1_FAULT, INPUT);
+  pinMode(MOT1_PWM_MODE, OUTPUT);
+  pinMode(MOT1_OC, OUTPUT);
+
+#ifdef NUCLEO_G474RE_DRV8301_6PWM
+  digitalWrite(MOT1_PWM_MODE, LOW); // set 6PWM
+#else
+  digitalWrite(MOT1_PWM_MODE, HIGH); // set 3PWM
+#endif
+  digitalWrite(MOT1_OC, LOW); // CBC (cycle by cycle) overcurrent protection
+#endif // defined (NUCLEO_G474RE_DRV8301) || defined (NUCLEO_G474RE_DRV8301_6PWM)
+
   // power supply voltage [V]
   driver.voltage_power_supply = SUPPLY_V;
   driver.voltage_limit = DRIVER_V_LIMIT;
-#if defined (MOD_FREQ)
+
+#if defined(IHM08M1)
+  driver.pwm_frequency = 25000; // 25 kHz (40 us period)
+  driver.dead_zone = 0.0125;     // L6298 already has 150ns of deadtime, add 500ns for safety
+#elif defined (MOD_FREQ)
   driver.pwm_frequency = MOD_FREQ;
 #endif // MOD_FREQ
+
+#if defined(MICROSPORA)
+  // Set CS to high (or leave floating)
+
+  // 
+#endif
+
+
   driver.init();
+
+#if defined(IHM08M1)
+  enableHardwareBKIN();  // MUST CALL AFTER INIT AND BEFORE ENABLE
+#endif
+
 
 #ifdef USE_DRV8301
   // configure the DRV8301
@@ -167,6 +232,9 @@ void setup() {
   motor.monitor_variables = _MON_TARGET | _MON_VOLT_Q | _MON_VOLT_D | _MON_CURR_Q | _MON_CURR_D | _MON_VEL | _MON_ANGLE;  // monitor target velocity and angle
 #endif
 
+  // start
+  driver.enable();
+
   // initialise motor
   // moduleation mode
   //motor.foc_modulation = SpaceVectorPWM;
@@ -176,10 +244,11 @@ void setup() {
   motor.voltage_sensor_align = SENSOR_ALIGN_V;
   //motor.controller = MotionControlType::torque;
   motor.controller = CONTROL_TYPE;
-  // default voltage_power_supply
-  motor.velocity_limit = MOTOR_VEL_LIMIT;
-  motor.voltage_limit = MOTOR_V_LIMIT;
-  motor.current_limit = MOTOR_I_LIMIT;
+  
+  // WARNING: THESE WILL BE OVERWRITTEN BY STUFF BELOW GHSI
+  motor.velocity_limit = MOTOR_VEL_LIMIT; // combined with pid velcotty limit
+  motor.voltage_limit = MOTOR_V_LIMIT;   // irnored in current mode
+  motor.current_limit = MOTOR_I_LIMIT;  // always ignored
 
   // Tune PID MUST BE AFTER motor.init() to take effect
 #ifdef CLOSED_LOOP
@@ -191,7 +260,20 @@ void setup() {
   motor.PID_current_q.P = CUR_PQ; motor.PID_current_q.I = CUR_IQ; motor.PID_current_q.D = CUR_DQ; motor.PID_current_q.output_ramp = CUR_RQ; motor.PID_current_q.limit = CUR_LQ; motor.LPF_current_q.Tf = CUR_FQ;
   // current d loop PID
   motor.PID_current_d.P = CUR_PD; motor.PID_current_d.I = CUR_ID; motor.PID_current_d.D = CUR_DD; motor.PID_current_d.output_ramp = CUR_RD; motor.PID_current_d.limit = CUR_LD; motor.LPF_current_d.Tf = CUR_FD;
-#endif // CURSENS
+
+ // Automatically measures R, Ld, and Lq at 2.5V and saves them to motor
+//  motor.characteriseMotor(1.5f);
+//  Serial.print("R (Ohms): "); Serial.println(motor.phase_resistance);
+//  Serial.print("Ld (mH): ");  Serial.println(motor.axis_inductance.d * 1000.0f);
+//  Serial.print("Lq (mH): ");  Serial.println(motor.axis_inductance.q * 1000.0f);
+
+//motor.phase_resistance = 0.1f;
+//motor.axis_inductance.d = 0.00001f;  // 10 uH
+//motor.axis_inductance.q = 0.00001f;  // 10 uH
+// Automatically sets PID_current_q, PID_current_d, and LPF_current filters for 500 Hz
+// SETS 0.03, 316.16, 0.03
+//motor.tuneCurrentController(500.0f);
+  #endif // CURSENS
 
 #endif // CLOSED_LOOP
 
@@ -226,6 +308,12 @@ void setup() {
 unsigned ctr = 0;
 void loop() 
 {
+#ifdef MEASURE_CYCLES
+static uint32_t maxcyc = 0;
+static uint32_t mincyc = 100000000;
+uint32_t t0 = DWT->CYCCNT;
+#endif
+
 #ifdef HB_IO
 digitalToggle(HB_IO);
 #endif
@@ -247,4 +335,42 @@ digitalToggle(HB_IO);
   // user communication
   command.run();
 #endif // COMMANDER
+
+#ifdef MEASURE_CYCLES
+uint32_t tel = DWT->CYCCNT - t0;
+if (tel > maxcyc) maxcyc = tel;
+if (tel < mincyc) mincyc = tel;
+if (ctr++ % 100000 == 0) Serial.printf("loop cycles: %d, %d\r\n", maxcyc, mincyc);
+#endif
+
+#ifdef DIAL_SPEEDCONTROL
+if (ctr++ % 100 == 0) 
+{
+  int32_t dial = 10 * read_tim3_encoder(); // 0.5 rad/s per count
+  float dialf =  lpf_dial(dial);
+  motor.target = dialf;
+  //printf("dial: %d, %f, %f\r\n", dial, dialf, motor.target);
 }
+#endif // DIAL_SPEEDCONTROL
+
+}
+
+
+#ifdef IHM08M1
+void enableHardwareBKIN() {
+  // 1. Route PA6 to TIM1_BKIN (adjust pin/AF if using PB12 or PA11)
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+  GPIO_InitStruct.Pin = GPIO_PIN_6;
+  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  GPIO_InitStruct.Alternate = GPIO_AF1_TIM1; // Check datasheet AF table (AF1 for F4/F3, AF6 for G4)
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  // 2. Configure TIM1 Break Input (Active-Low, latched off until reset)
+  TIM1->BDTR &= ~TIM_BDTR_BKP; // 0 = Active-Low (triggers when BKIN drops to 0V)
+  TIM1->BDTR &= ~TIM_BDTR_AOE; // 0 = Latch off (stays disabled until MOE is re-enabled)
+  TIM1->BDTR |= TIM_BDTR_BKE;  // 1 = Enable hardware Break input
+}
+#endif

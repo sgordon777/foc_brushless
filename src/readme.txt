@@ -54,6 +54,37 @@ TODO
   -lower time constant in fiter register
   -SmoothSensor
 
+PROFILE
+  
+  CURSENS       cycles    us
+  off           8100      51 / 19300 
+  on            60000     350 / 2786
+
+
+
+DRIVESHIELD+HOMEBOARD PINOUT
+--------------------
+P4                            P2
+5V_IN                         1. SCL/D15/PB8    SCL (pullup)
+IOREF                         2. SDA/D14/PB9    SDA (pullup)
+NRST                          3. AVDD
+3v3                           4. GND
+5v                            5. SCK/D13/PA5    HOMEBOARD_KNOB-but
+GND                           6. MISO/D12/PA6   HOMEBOARD_KNOB-phsA
+GND                           7. D11/PA7        HOMEBOARD_KNOB-phsB
+VIN                           8. D10/PB6        INHB
+                              9. D9/PC7         FREE
+                              10. D8/PA9        EN
+
+P3                            P1
+A0/PA0      CS2               1. D7/PA7
+A1/PA1      ENC               2. D6/PB10        INHA                   x
+A2/PA4      CS1               3. D5/PB4         INHC                   x
+A3/PB0      nFLT              4. D4/PB5         ENCZ
+A4/PC1      INHB              5. D3/PB3         ENCA   
+AS/PC0      INHA              6. D2/PA10        ENCB
+                              7. D1/PC4
+                              8. D0/PC5
 
 DATE: ~1/20/2024
 VOLT: 9v
@@ -89,6 +120,11 @@ Hobbypower ESC TEST:
 -900, 
 -1000, 
 
+#boards
+#board = nucleo_g431rb
+#board = nucleo_g431kb
+#board = disco_b_g431b_esc1
+#board = genericSTM32F405RG
 
 
 DATE: 1/26/2024

@@ -27,12 +27,12 @@
 
 #elif defined(MOT_2208)
 #define CONTROL_TYPE (MotionControlType::velocity)
-#define SUPPLY_V (24)
-#define DRIVER_V_LIMIT (24)
-#define MOTOR_V_LIMIT (12)
+#define SUPPLY_V (12)
+#define DRIVER_V_LIMIT (12)
+#define MOTOR_V_LIMIT (6)
 #define MOTOR_I_LIMIT (1000.0)
 #define MOTOR_VEL_LIMIT (100.0)
-#define SENSOR_ALIGN_V (6)
+#define SENSOR_ALIGN_V (4)
 #define MOTOR_PP (7)
 #define MOTOR_RES (15)
 #define MOTOR_K (120)
@@ -81,7 +81,7 @@
 #define CONTROL_TYPE (MotionControlType::velocity)
 #define SUPPLY_V (12)
 #define DRIVER_V_LIMIT (12)
-#define MOTOR_V_LIMIT (6)
+#define MOTOR_V_LIMIT (5)
 #define MOTOR_I_LIMIT (1000.0)
 #define MOTOR_VEL_LIMIT (333.0)
 #define SENSOR_ALIGN_V (0.5)
@@ -90,12 +90,52 @@
 #define MOTOR_K (2000)
 #define MOTOR_IND (0.000010)
 #define VEL_P (0.1)
-#define VEL_I (0.5)
+#define VEL_I (0.2)
 #define VEL_D (0.0)
 #define VEL_R (0.0)
 #define VEL_L (1000.0)
 #define VEL_F (0.01)
 #define ANG_P (200.0)
+#define ANG_I (0.0)
+#define ANG_D (0.0)
+#define ANG_R (0.0)
+#define ANG_L (133.0)
+#define ANG_F (0.00)
+
+#define CUR_PQ (1.0)
+#define CUR_IQ (100.0)
+#define CUR_DQ (0.0)
+#define CUR_RQ (0.0)
+#define CUR_LQ (MOTOR_V_LIMIT)
+#define CUR_FQ (0.005)
+#define CUR_PD (1.0)
+#define CUR_ID (100.0)
+#define CUR_DD (0.0)
+#define CUR_RD (0.0)
+#define CUR_LD (MOTOR_V_LIMIT)
+#define CUR_FD (0.005)
+
+
+#elif defined(MOT_RS2205)
+// 2205
+#define CONTROL_TYPE (MotionControlType::velocity)
+#define SUPPLY_V (12)
+#define DRIVER_V_LIMIT (12)
+#define MOTOR_V_LIMIT (6)
+#define MOTOR_I_LIMIT (1)
+#define MOTOR_VEL_LIMIT (333.0)
+#define SENSOR_ALIGN_V (0.77)
+#define MOTOR_PP (7)
+#define MOTOR_RES (0.1)
+#define MOTOR_K (3000)
+#define MOTOR_IND (0.000010)
+#define VEL_P (0.05)
+#define VEL_I (0.1)
+#define VEL_D (0.0)
+#define VEL_R (0.0)
+#define VEL_L (1000.0)
+#define VEL_F (0.01)
+#define ANG_P (40.0)
 #define ANG_I (0.0)
 #define ANG_D (0.0)
 #define ANG_R (0.0)
@@ -129,31 +169,6 @@
 #define ANG_F (0.00)
 
 
-#elif defined(MOT_RS2205)
-// 2205
-#define CONTROL_TYPE (MotionControlType::velocity)
-#define SUPPLY_V (12)
-#define DRIVER_V_LIMIT (12)
-#define MOTOR_V_LIMIT (6)
-#define MOTOR_I_LIMIT (1000)
-#define MOTOR_VEL_LIMIT (333.0)
-#define SENSOR_ALIGN_V (0.5)
-#define MOTOR_PP (7)
-#define MOTOR_RES (0.1)
-#define MOTOR_K (3000)
-#define MOTOR_IND (0.000017)
-#define VEL_P (0.05)
-#define VEL_I (0.1)
-#define VEL_D (0.0)
-#define VEL_R (0.0)
-#define VEL_L (1000.0)
-#define VEL_F (0.01)
-#define ANG_P (40.0)
-#define ANG_I (0.0)
-#define ANG_D (0.0)
-#define ANG_R (0.0)
-#define ANG_L (133.0)
-#define ANG_F (0.00)
 
 #elif defined(MOT_HUB)
 #define CONTROL_TYPE (MotionControlType::velocity)
@@ -204,7 +219,7 @@
 #define ANG_R (0.0)
 #define ANG_L (20.0)
 #define ANG_F (0.00)
-
+ 
 
 #elif defined(MOT_BIG)
 // D3536
@@ -237,10 +252,10 @@
 #define CONTROL_TYPE (MotionControlType::velocity)
 #define SUPPLY_V (12)
 #define DRIVER_V_LIMIT (12)
-#define MOTOR_V_LIMIT (6)
+#define MOTOR_V_LIMIT (3)
 #define MOTOR_I_LIMIT (100.0)
 #define MOTOR_VEL_LIMIT (300.0)
-#define SENSOR_ALIGN_V (1.0)
+#define SENSOR_ALIGN_V (1.5)
 #define MOTOR_PP (2)
 #define MOTOR_RES (1.0)
 #define MOTOR_K (350)
@@ -257,8 +272,27 @@
 #define ANG_R (0.0)
 #define ANG_L (100.0)
 #define ANG_F (0.01)
+
+
+#define CUR_PQ (1.0)
+#define CUR_IQ (100.0)
+#define CUR_DQ (0.0)
+#define CUR_RQ (0.0)
+#define CUR_LQ (MOTOR_V_LIMIT)
+#define CUR_FQ (0.005)
+#define CUR_PD (1.0)
+#define CUR_ID (100.0)
+#define CUR_DD (0.0)
+#define CUR_RD (0.0)
+#define CUR_LD (MOTOR_V_LIMIT)
+#define CUR_FD (0.005)
+
+
+
+
 #endif
 
+#ifndef CUR_PQ
 #define CUR_PQ (1.0)
 #define CUR_IQ (100.0)
 #define CUR_DQ (0.0)
@@ -271,7 +305,7 @@
 #define CUR_RD (0.0)
 #define CUR_LD (1000.0)
 #define CUR_FD (0.005)
-
+#endif
 
 //BLDCMotor motor = BLDCMotor(MOTOR_PP, MOTOR_RES, MOTOR_K); // uni motor
 //BLDCMotor motor = BLDCMotor(MOTOR_PP, MOTOR_RES); // uni motor

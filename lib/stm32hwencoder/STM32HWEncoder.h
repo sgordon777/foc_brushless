@@ -25,7 +25,7 @@ class STM32HWEncoder : public Sensor {
     bool initialized = false;
     uint32_t cpr;  //!< encoder cpr number
     PinName _pinA, _pinB, _pinI;
-    
+    uint32_t getSensorCt(); 
   protected:
     float getSensorAngle() override;
     
